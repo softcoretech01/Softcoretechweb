@@ -42,7 +42,6 @@
 	}
 
 	setTextAll('[data-wa-display]', WEBINAR_CONFIG.whatsappDisplay);
-	setTextAll('[data-upi-id]', WEBINAR_CONFIG.upiId);
 
 	var upiLinks = doc.querySelectorAll('[data-upi-link]');
 	for (var i = 0; i < upiLinks.length; i++) {
@@ -53,37 +52,4 @@
 	if (waLinkEl) {
 		waLinkEl.setAttribute('href', waUrl);
 	}
-
-	function bindCopyButton(btnId, value) {
-		var btn = doc.getElementById(btnId);
-		if (!btn) return;
-		btn.addEventListener('click', function () {
-			var original = btn.textContent;
-			var markCopied = function () {
-				btn.textContent = 'Copied!';
-				setTimeout(function () {
-					btn.textContent = original;
-				}, 1800);
-			};
-
-			if (navigator.clipboard && navigator.clipboard.writeText) {
-				navigator.clipboard.writeText(value).then(markCopied).catch(function () {
-					markCopied();
-				});
-			} else {
-				var temp = doc.createElement('textarea');
-				temp.value = value;
-				temp.setAttribute('readonly', '');
-				temp.style.position = 'fixed';
-				temp.style.opacity = '0';
-				doc.body.appendChild(temp);
-				temp.select();
-				try { doc.execCommand('copy'); } catch (e) { /* ignore */ }
-				doc.body.removeChild(temp);
-				markCopied();
-			}
-		});
-	}
-
-	bindCopyButton('copy-upi-btn', WEBINAR_CONFIG.upiId);
 })();
