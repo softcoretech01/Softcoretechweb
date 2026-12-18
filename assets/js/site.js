@@ -339,7 +339,11 @@
 		start();
 	});
 
-	/* ---------- Contact & newsletter forms (FormSubmit + fallback) ---------- */
+	/* ---------- Contact & newsletter forms (Web3Forms / FormSubmit + Email fallback) ---------- */
+	// Optional: paste your free Web3Forms access key for contact@support.softcoretech.in
+	// (from https://web3forms.com) to bypass FormSubmit timeouts completely.
+	var WEB3FORMS_ACCESS_KEY = '';
+
 	function buildContactMessage(form) {
 		var nameField = form.querySelector('[name="your-name"]');
 		var emailField = form.querySelector('[name="your-email"]');
@@ -358,11 +362,10 @@
 		var subject = (subjectField && subjectField.value) || 'Website Contact Message';
 		var mailtoHref = 'mailto:contact@support.softcoretech.in?subject=' +
 			encodeURIComponent(subject) + '&body=' + encodeURIComponent(summary);
-		var waHref = 'https://wa.me/919344308567?text=' + encodeURIComponent(summary);
 
 		output.textContent = '';
 		var note = doc.createElement('span');
-		note.textContent = (detailMessage || 'Could not send directly right now.') + ' Send your message via: ';
+		note.textContent = (detailMessage || 'Could not send directly right now.') + ' ';
 		output.appendChild(note);
 
 		var links = doc.createElement('span');
@@ -370,17 +373,24 @@
 
 		var mailLink = doc.createElement('a');
 		mailLink.href = mailtoHref;
-		mailLink.textContent = 'Email App';
+		mailLink.textContent = 'Email contact@support.softcoretech.in';
 		links.appendChild(mailLink);
 
 		links.appendChild(doc.createTextNode(' · '));
 
-		var waLink = doc.createElement('a');
-		waLink.href = waHref;
-		waLink.target = '_blank';
-		waLink.rel = 'noopener';
-		waLink.textContent = 'WhatsApp (+91 93443 08567)';
-		links.appendChild(waLink);
+		var copyBtn = doc.createElement('button');
+		copyBtn.type = 'button';
+		copyBtn.className = 'wpcf7-copy-btn';
+		copyBtn.textContent = 'Copy Message';
+		copyBtn.addEventListener('click', function () {
+			if (navigator.clipboard && navigator.clipboard.writeText) {
+				navigator.clipboard.writeText(summary).then(function () {
+					copyBtn.textContent = 'Copied!';
+					setTimeout(function () { copyBtn.textContent = 'Copy Message'; }, 1800);
+				}).catch(function () { /* ignore */ });
+			}
+		});
+		links.appendChild(copyBtn);
 
 		output.appendChild(links);
 	}
@@ -395,11 +405,20 @@
 			if (!window.fetch || location.protocol === 'file:') return; // Plain POST fallback.
 
 			e.preventDefault();
-			var action = form.getAttribute('action').replace('formsubmit.co/', 'formsubmit.co/ajax/');
 			var payload = {};
 			new FormData(form).forEach(function (val, key) {
 				payload[key] = val;
 			});
+
+			var endpoint = form.getAttribute('action').replace('formsubmit.co/', 'formsubmit.co/ajax/');
+			if (WEB3FORMS_ACCESS_KEY) {
+				endpoint = 'https://api.web3forms.com/submit';
+				payload.access_key = WEB3FORMS_ACCESS_KEY;
+				if (payload._subject) payload.subject = payload._subject;
+				if (payload['your-name']) payload.name = payload['your-name'];
+				if (payload['your-email']) payload.email = payload['your-email'];
+				if (payload['your-message']) payload.message = payload['your-message'];
+			}
 
 			if (button) button.disabled = true;
 			if (output) output.textContent = 'Sending…';
@@ -411,8 +430,8 @@
 				settled = true;
 				if (controller) controller.abort();
 				if (button) button.disabled = false;
-				renderFormFallback(output, form, 'The mail server is taking too long to respond.');
-			}, 5000);
+				renderFormFallback(output, form, 'The mail service is currently slow or unavailable.');
+			}, 6000);
 
 			var fetchOpts = {
 				method: 'POST',
@@ -424,15 +443,18 @@
 			};
 			if (controller) fetchOpts.signal = controller.signal;
 
-			fetch(action, fetchOpts)
+			fetch(endpoint, fetchOpts)
 				.then(function (res) {
 					return res.text().then(function (text) {
 						var data = {};
 						try { data = JSON.parse(text || '{}'); } catch (err) { /* non-JSON */ }
-						if (!res.ok || String(data.success) === 'false') {
+						var ok = WEB3FORMS_ACCESS_KEY
+							? (res.ok && data.success === true)
+							: (res.ok && String(data.success) !== 'false');
+						if (!ok) {
 							var msg = data.message || 'Request failed';
 							var err = new Error(msg);
-							err.needsActivation = /activat/i.test(msg);
+							err.needsActivation = !WEB3FORMS_ACCESS_KEY && /activat/i.test(msg);
 							throw err;
 						}
 					});

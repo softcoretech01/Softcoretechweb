@@ -1188,6 +1188,22 @@ figure { margin: 0; }
 	color: var(--sc-gold-dark);
 }
 
+.wpcf7-copy-btn {
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	font-weight: 600;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	cursor: pointer;
+}
+
+.wpcf7-copy-btn:hover {
+	color: var(--sc-gold-dark);
+}
+
 .wpcf7-not-valid-tip {
 	display: block;
 	margin-top: 4px;
