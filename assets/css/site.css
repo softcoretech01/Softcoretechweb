@@ -1178,6 +1178,16 @@ figure { margin: 0; }
 	font-size: 15px;
 }
 
+.wpcf7-fallback-links a {
+	font-weight: 600;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.wpcf7-fallback-links a:hover {
+	color: var(--sc-gold-dark);
+}
+
 .wpcf7-not-valid-tip {
 	display: block;
 	margin-top: 4px;

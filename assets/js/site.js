@@ -339,7 +339,52 @@
 		start();
 	});
 
-	/* ---------- Contact & newsletter forms (FormSubmit) ---------- */
+	/* ---------- Contact & newsletter forms (FormSubmit + fallback) ---------- */
+	function buildContactMessage(form) {
+		var nameField = form.querySelector('[name="your-name"]');
+		var emailField = form.querySelector('[name="your-email"]');
+		var msgField = form.querySelector('[name="your-message"]');
+		var parts = [];
+		if (nameField && nameField.value.trim()) parts.push('Name: ' + nameField.value.trim());
+		if (emailField && emailField.value.trim()) parts.push('Email: ' + emailField.value.trim());
+		if (msgField && msgField.value.trim()) parts.push('Message: ' + msgField.value.trim());
+		return parts.join('\n') || 'Hello Softcore Tech team,';
+	}
+
+	function renderFormFallback(output, form, detailMessage) {
+		if (!output) return;
+		var summary = buildContactMessage(form);
+		var subjectField = form.querySelector('[name="_subject"]');
+		var subject = (subjectField && subjectField.value) || 'Website Contact Message';
+		var mailtoHref = 'mailto:contact@support.softcoretech.in?subject=' +
+			encodeURIComponent(subject) + '&body=' + encodeURIComponent(summary);
+		var waHref = 'https://wa.me/919344308567?text=' + encodeURIComponent(summary);
+
+		output.textContent = '';
+		var note = doc.createElement('span');
+		note.textContent = (detailMessage || 'Could not send directly right now.') + ' Send your message via: ';
+		output.appendChild(note);
+
+		var links = doc.createElement('span');
+		links.className = 'wpcf7-fallback-links';
+
+		var mailLink = doc.createElement('a');
+		mailLink.href = mailtoHref;
+		mailLink.textContent = 'Email App';
+		links.appendChild(mailLink);
+
+		links.appendChild(doc.createTextNode(' · '));
+
+		var waLink = doc.createElement('a');
+		waLink.href = waHref;
+		waLink.target = '_blank';
+		waLink.rel = 'noopener';
+		waLink.textContent = 'WhatsApp (+91 93443 08567)';
+		links.appendChild(waLink);
+
+		output.appendChild(links);
+	}
+
 	$all('form.wpcf7-form').forEach(function (form) {
 		var output = form.querySelector('.wpcf7-response-output');
 		var button = form.querySelector('button[type=submit]');
@@ -347,22 +392,35 @@
 		form.addEventListener('submit', function (e) {
 			// Let the browser's own validation messages show first.
 			if (!form.checkValidity()) return;
-			if (!window.fetch) return; // Plain POST fallback.
+			if (!window.fetch || location.protocol === 'file:') return; // Plain POST fallback.
 
 			e.preventDefault();
 			var action = form.getAttribute('action').replace('formsubmit.co/', 'formsubmit.co/ajax/');
+			var payload = {};
+			new FormData(form).forEach(function (val, key) {
+				payload[key] = val;
+			});
+
 			if (button) button.disabled = true;
 			if (output) output.textContent = 'Sending…';
 
 			fetch(action, {
 				method: 'POST',
-				headers: { Accept: 'application/json' },
-				body: new FormData(form)
+				headers: {
+					'Content-Type': 'application/json',
+					Accept: 'application/json'
+				},
+				body: JSON.stringify(payload)
 			})
 				.then(function (res) {
-					return res.json().then(function (data) {
+					return res.text().then(function (text) {
+						var data = {};
+						try { data = JSON.parse(text || '{}'); } catch (err) { /* non-JSON */ }
 						if (!res.ok || String(data.success) === 'false') {
-							throw new Error(data.message || 'Request failed');
+							var msg = data.message || 'Request failed';
+							var err = new Error(msg);
+							err.needsActivation = /activat/i.test(msg);
+							throw err;
 						}
 					});
 				})
@@ -370,10 +428,13 @@
 					form.reset();
 					if (output) output.textContent = 'Thank you! Your message has been sent.';
 				})
-				.catch(function () {
-					if (output) {
-						output.textContent = 'Sorry, your message could not be sent. Please email us at contact@support.softcoretech.in.';
+				.catch(function (err) {
+					if (err && err.needsActivation) {
+						// First-time FormSubmit activation requires a standard non-AJAX POST.
+						HTMLFormElement.prototype.submit.call(form);
+						return;
 					}
+					renderFormFallback(output, form, '');
 				})
 				.then(function () {
 					if (button) button.disabled = false;
