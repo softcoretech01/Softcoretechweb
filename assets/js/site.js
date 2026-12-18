@@ -404,14 +404,27 @@
 			if (button) button.disabled = true;
 			if (output) output.textContent = 'Sending…';
 
-			fetch(action, {
+			var settled = false;
+			var controller = typeof AbortController === 'function' ? new AbortController() : null;
+			var timer = setTimeout(function () {
+				if (settled) return;
+				settled = true;
+				if (controller) controller.abort();
+				if (button) button.disabled = false;
+				renderFormFallback(output, form, 'The mail server is taking too long to respond.');
+			}, 5000);
+
+			var fetchOpts = {
 				method: 'POST',
 				headers: {
 					'Content-Type': 'application/json',
 					Accept: 'application/json'
 				},
 				body: JSON.stringify(payload)
-			})
+			};
+			if (controller) fetchOpts.signal = controller.signal;
+
+			fetch(action, fetchOpts)
 				.then(function (res) {
 					return res.text().then(function (text) {
 						var data = {};
@@ -425,10 +438,16 @@
 					});
 				})
 				.then(function () {
+					if (settled) return;
+					settled = true;
+					clearTimeout(timer);
 					form.reset();
 					if (output) output.textContent = 'Thank you! Your message has been sent.';
 				})
 				.catch(function (err) {
+					if (settled) return;
+					settled = true;
+					clearTimeout(timer);
 					if (err && err.needsActivation) {
 						// First-time FormSubmit activation requires a standard non-AJAX POST.
 						HTMLFormElement.prototype.submit.call(form);
@@ -437,6 +456,7 @@
 					renderFormFallback(output, form, '');
 				})
 				.then(function () {
+					clearTimeout(timer);
 					if (button) button.disabled = false;
 				});
 		});
