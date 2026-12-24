@@ -484,6 +484,32 @@
 		});
 	});
 
+	/* ---------- Blog topic filter pills ---------- */
+	var filterBars = $all('[data-blog-filter]');
+	filterBars.forEach(function (bar) {
+		var buttons = $all('.sc-filter-pill', bar);
+		var targetId = bar.getAttribute('data-target');
+		var grid = targetId ? doc.getElementById(targetId) : null;
+		if (!grid) return;
+		var cards = $all('.sc-blog-card', grid);
+
+		buttons.forEach(function (btn) {
+			btn.addEventListener('click', function () {
+				var topic = btn.getAttribute('data-topic') || 'all';
+				buttons.forEach(function (b) {
+					var active = b === btn;
+					b.classList.toggle('is-active', active);
+					b.setAttribute('aria-pressed', active ? 'true' : 'false');
+				});
+				cards.forEach(function (card) {
+					var topics = (card.getAttribute('data-topics') || '').split(/\s+/);
+					var show = topic === 'all' || topics.indexOf(topic) !== -1;
+					card.classList.toggle('is-hidden', !show);
+				});
+			});
+		});
+	});
+
 	/* ---------- Footer year ---------- */
 	$all('[data-current-year]').forEach(function (el) {
 		el.textContent = new Date().getFullYear();
